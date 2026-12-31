@@ -2,7 +2,7 @@
 home: 1003
 # One entry per search.
 alerts:
-  # Unique name, shown in emails.
+  # Unique name, shown in messages.
   - name: Gravel bike
     # Keywords for the tutti search.
     query: gravel

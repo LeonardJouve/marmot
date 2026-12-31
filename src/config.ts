@@ -26,7 +26,6 @@ function haveUniqueNames(alerts: { name: string }[]): boolean {
 
 export type Alert = z.infer<typeof Alert>
 export type LlmSettings = { baseURL: string; apiKey: string; model: string }
-export type EmailSettings = { username: string; apiToken: string; from: string; to: string }
 
 export async function loadConfig(path: string) {
     return Config.parse(parse(await readFile(path, "utf8")))
@@ -40,15 +39,8 @@ export function readLlmSettings(): LlmSettings {
     }
 }
 
-export function readEmailSettings(): EmailSettings | null {
-    if (!process.env.CLOUDMAILIN_USERNAME) return null
-
-    return {
-        username: requireEnv("CLOUDMAILIN_USERNAME"),
-        apiToken: requireEnv("CLOUDMAILIN_API_TOKEN"),
-        from: requireEnv("EMAIL_FROM"),
-        to: requireEnv("EMAIL_TO"),
-    }
+export function readDiscordWebhookUrl(): string | null {
+    return process.env.DISCORD_WEBHOOK_URL || null
 }
 
 function requireEnv(name: string): string {

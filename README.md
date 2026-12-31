@@ -1,7 +1,7 @@
 # Marmot
 
 Marmot watches [tutti.ch](https://www.tutti.ch) and tells you only about the offers worth seeing.
-Every 10 minutes, it searches for new listings, asks an AI whether each one is what you want, and emails you the matches.
+Every 10 minutes, it searches for new listings, asks an AI whether each one is what you want, and posts the matches on Discord.
 
 ## Run
 
@@ -18,13 +18,18 @@ Every 10 minutes, it searches for new listings, asks an AI whether each one is w
     helm upgrade --install marmot oci://ghcr.io/leonardjouve/charts/marmot --namespace marmot --create-namespace -f my-values.yaml
     ```
 
-3. The first time, create a secret with your API keys, `CLOUDMAILIN_API_TOKEN` only for emails. Marmot starts once it exists.
+3. The first time, create a secret with your API keys, `DISCORD_WEBHOOK_URL` only for Discord. Marmot starts once it exists.
 
     ```sh
-    kubectl create secret generic marmot --namespace marmot --from-literal=LLM_API_KEY=... --from-literal=CLOUDMAILIN_API_TOKEN=...
+    kubectl create secret generic marmot --namespace marmot --from-literal=LLM_API_KEY=... --from-literal=DISCORD_WEBHOOK_URL=...
     ```
 
 Marmot restarts when the settings change. After a change to the secret, run `kubectl rollout restart deployment marmot --namespace marmot`.
+
+## Create the Discord webhook
+
+In the settings of the channel, open Integrations, then Webhooks. Create one and copy its URL: this is `DISCORD_WEBHOOK_URL`.
+Keep it secret: anyone who has it can post in the channel.
 
 ## Files in `data`
 

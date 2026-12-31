@@ -3,7 +3,7 @@ image:
   # Optional: the version of the chart if left empty.
   tag: ""
 
-# Existing secret with LLM_API_KEY and, for emails, CLOUDMAILIN_API_TOKEN.
+# Existing secret with LLM_API_KEY and, for Discord, DISCORD_WEBHOOK_URL.
 secretName: marmot
 
 env:
@@ -11,12 +11,6 @@ env:
   LLM_BASE_URL: ""
   # Name of a model that reads images.
   LLM_MODEL: ""
-  # Optional: CloudMailin SMTP username, emails are off if left empty.
-  CLOUDMAILIN_USERNAME: ""
-  # Required for emails: sender.
-  EMAIL_FROM: ""
-  # Required for emails: recipient.
-  EMAIL_TO: ""
 
 # Content of alerts.yaml, see data/alerts.example.yaml.
 config:

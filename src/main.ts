@@ -1,8 +1,8 @@
 // Marmot watches tutti.ch and shows only the offers worth seeing.
 import { appendFile } from "node:fs/promises"
 import { setTimeout as sleep } from "node:timers/promises"
-import { type Alert, loadConfig, readEmailSettings, readLlmSettings } from "./config.ts"
-import { emailMatch } from "./email.ts"
+import { type Alert, loadConfig, readDiscordWebhookUrl, readLlmSettings } from "./config.ts"
+import { postMatch } from "./discord.ts"
 import { reviewOffer } from "./review.ts"
 import { scanAlert } from "./scan.ts"
 import {
@@ -22,7 +22,7 @@ const STATE_PATH = "data/state.json"
 const RESULTS_PATH = "data/results.jsonl"
 
 const llmSettings = readLlmSettings()
-const emailSettings = readEmailSettings()
+const discordWebhookUrl = readDiscordWebhookUrl()
 
 const tutti = createTuttiClient()
 
@@ -55,8 +55,8 @@ async function analyze(alert: Alert, candidate: Candidate) {
     if (!offer) return
 
     const { match, reason } = await reviewOffer(llmSettings, alert.wish, offer)
-    // Email before recording: a failed email is retried, and must not leave a duplicate result.
-    if (match && emailSettings) await emailMatch(emailSettings, alert.name, offer, reason)
+    // Post before recording: a failed post is retried, and must not leave a duplicate result.
+    if (match && discordWebhookUrl) await postMatch(discordWebhookUrl, alert.name, offer, reason)
 
     const { title, price, place, url } = offer
     const result = { at: new Date().toISOString(), alert: alert.name, match, reason, title, price, place, url }

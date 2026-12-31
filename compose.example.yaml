@@ -12,11 +12,5 @@ services:
       LLM_API_KEY: change-me
       # Name of a model that reads images.
       LLM_MODEL: change-me
-      # Optional: CloudMailin SMTP username, emails are off if left out.
-      CLOUDMAILIN_USERNAME: change-me
-      # Required for emails: CloudMailin API token.
-      CLOUDMAILIN_API_TOKEN: change-me
-      # Required for emails: sender.
-      EMAIL_FROM: marmot@example.com
-      # Required for emails: recipient.
-      EMAIL_TO: me@example.com
+      # Optional: URL of a Discord webhook, Discord is off if left out.
+      DISCORD_WEBHOOK_URL: https://discord.com/api/webhooks/change-me
