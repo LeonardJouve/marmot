@@ -1,0 +1,6 @@
+apiVersion: v2
+name: marmot
+description: Watches tutti.ch and shows only the offers worth seeing.
+# Both are replaced by the version of the release.
+version: 0.0.0
+appVersion: latest

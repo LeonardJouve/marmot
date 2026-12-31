@@ -9,6 +9,23 @@ Every 10 minutes, it searches for new listings, asks an AI whether each one is w
 2. Copy [`data/alerts.example.yaml`](data/alerts.example.yaml) to `data/alerts.yaml`, and describe what you look for.
 3. Start Marmot: `docker compose up -d`
 
+## Run on Kubernetes
+
+1. Write your settings in `my-values.yaml`. [`chart/values.yaml`](chart/values.yaml) explains each one.
+2. Install or update Marmot:
+
+    ```sh
+    helm upgrade --install marmot oci://ghcr.io/leonardjouve/charts/marmot --namespace marmot --create-namespace -f my-values.yaml
+    ```
+
+3. The first time, create a secret with your API keys, `CLOUDMAILIN_API_TOKEN` only for emails. Marmot starts once it exists.
+
+    ```sh
+    kubectl create secret generic marmot --namespace marmot --from-literal=LLM_API_KEY=... --from-literal=CLOUDMAILIN_API_TOKEN=...
+    ```
+
+Marmot restarts when the settings change. After a change to the secret, run `kubectl rollout restart deployment marmot --namespace marmot`.
+
 ## Files in `data`
 
 | File | Content |
@@ -32,7 +49,7 @@ Each commit first runs `npm run typecheck` and `npm test`, and is refused if one
 
 ## Release
 
-Push a version tag. GitHub runs the checks, then publishes the image as `1.2.3` and `latest`:
+Push a version tag. GitHub runs the checks, then publishes the image as `1.2.3` and `latest`, and the Helm chart as `1.2.3`:
 
 ```sh
 git tag v1.2.3

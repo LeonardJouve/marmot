@@ -1,0 +1,34 @@
+image:
+  repository: ghcr.io/leonardjouve/marmot
+  # Optional: the version of the chart if left empty.
+  tag: ""
+
+# Existing secret with LLM_API_KEY and, for emails, CLOUDMAILIN_API_TOKEN.
+secretName: marmot
+
+env:
+  # URL of an OpenAI-compatible API.
+  LLM_BASE_URL: ""
+  # Name of a model that reads images.
+  LLM_MODEL: ""
+  # Optional: CloudMailin SMTP username, emails are off if left empty.
+  CLOUDMAILIN_USERNAME: ""
+  # Required for emails: sender.
+  EMAIL_FROM: ""
+  # Required for emails: recipient.
+  EMAIL_TO: ""
+
+# Content of alerts.yaml, see data/alerts.example.yaml.
+config:
+  home: ""
+  alerts: []
+
+# Holds the results and the progress.
+persistence:
+  size: 1Gi
+  # Optional: the default class of the cluster if left empty.
+  storageClassName: ""
+  # Optional: a claim to use instead of creating one.
+  existingClaim: ""
+
+resources: {}
