@@ -1,0 +1,40 @@
+# Marmot
+
+Marmot watches [tutti.ch](https://www.tutti.ch) and tells you only about the offers worth seeing.
+Every 10 minutes, it searches for new listings, asks an AI whether each one is what you want, and emails you the matches.
+
+## Run
+
+1. Copy [`compose.example.yaml`](compose.example.yaml) to `compose.yaml`, and fill in your credentials.
+2. Copy [`data/alerts.example.yaml`](data/alerts.example.yaml) to `data/alerts.yaml`, and describe what you look for.
+3. Start Marmot: `docker compose up -d`
+
+## Files in `data`
+
+| File | Content |
+|---|---|
+| `alerts.yaml` | Your alerts |
+| `results.jsonl` | Every reviewed offer, match or not, with the reason |
+| `state.json` | How far each alert was scanned. Delete it to start over. |
+
+The first scan of an alert covers every offer online, so it can take a while. A renamed alert counts as new.
+
+## Develop
+
+You need Node.js 24 or later.
+
+1. Copy `.env.example` to `.env`, and fill in your accounts.
+2. Copy `data/alerts.example.yaml` to `data/alerts.yaml`, and describe what you look for.
+3. Install the dependencies: `npm ci`
+4. Start Marmot: `npm start`. Stop it with Ctrl+C.
+
+Each commit first runs `npm run typecheck` and `npm test`, and is refused if one fails.
+
+## Release
+
+Push a version tag. GitHub runs the checks, then publishes the image as `1.2.3` and `latest`:
+
+```sh
+git tag v1.2.3
+git push origin v1.2.3
+```

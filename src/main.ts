@@ -1,0 +1,67 @@
+// Marmot watches tutti.ch and shows only the offers worth seeing.
+import { appendFile } from "node:fs/promises"
+import { setTimeout as sleep } from "node:timers/promises"
+import { type Alert, loadConfig, readEmailSettings, readLlmSettings } from "./config.ts"
+import { emailMatch } from "./email.ts"
+import { reviewOffer } from "./review.ts"
+import { scanAlert } from "./scan.ts"
+import {
+    type Candidate,
+    checkCategories,
+    createTuttiClient,
+    fetchCategories,
+    fetchLocality,
+    fetchOffer,
+    findCandidates,
+    formatCategories,
+} from "./tutti.ts"
+
+const POLL_INTERVAL_MS = 10 * 60 * 1000
+const CONFIG_PATH = "data/alerts.yaml"
+const STATE_PATH = "data/state.json"
+const RESULTS_PATH = "data/results.jsonl"
+
+const llmSettings = readLlmSettings()
+const emailSettings = readEmailSettings()
+
+const tutti = createTuttiClient()
+
+const categories = await fetchCategories(tutti)
+console.log(`Categories:\n${formatCategories(categories)}\n`)
+
+const config = await loadConfig(CONFIG_PATH)
+checkCategories(categories, config.alerts)
+const home = await fetchLocality(tutti, config.home)
+
+while (true) {
+    for (const alert of config.alerts) {
+        try {
+            await scanAlert(
+                STATE_PATH,
+                alert,
+                (period) => findCandidates(tutti, home, alert, period),
+                (candidate) => analyze(alert, candidate),
+            )
+        } catch (error) {
+            console.error(`${alert.name}: scan failed, will retry:`, error)
+        }
+    }
+
+    await sleep(POLL_INTERVAL_MS)
+}
+
+async function analyze(alert: Alert, candidate: Candidate) {
+    const offer = await fetchOffer(tutti, alert, candidate)
+    if (!offer) return
+
+    const { match, reason } = await reviewOffer(llmSettings, alert.wish, offer)
+    // Email before recording: a failed email is retried, and must not leave a duplicate result.
+    if (match && emailSettings) await emailMatch(emailSettings, alert.name, offer, reason)
+
+    const { title, price, place, url } = offer
+    const result = { at: new Date().toISOString(), alert: alert.name, match, reason, title, price, place, url }
+    await appendFile(RESULTS_PATH, `${JSON.stringify(result)}\n`)
+
+    const label = match ? "MATCH" : "NO"
+    console.log(`${label}: ${title}, ${price}, ${place}\n  ${reason}\n  ${url}`)
+}

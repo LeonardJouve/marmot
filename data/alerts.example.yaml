@@ -1,0 +1,22 @@
+# Your postcode
+home: 1003
+# One entry per search.
+alerts:
+  # Unique name, shown in emails.
+  - name: Gravel bike
+    # Keywords for the tutti search.
+    query: gravel
+    # Optional: category ID, from the tree printed at start.
+    category: bicycles
+    # Optional: lowest price, in CHF.
+    min_price: 300
+    # Optional: highest price, in CHF.
+    max_price: 1500
+    # Optional: distance from home, up to about 100 km.
+    radius_km: 40
+    # Optional: shipping or pickup, any if left out.
+    delivery: pickup
+    # What you want, in your own words. The AI checks each offer against it.
+    wish: |
+      A gravel or cyclocross bike for someone 1m80 tall, frame 56-58 or L.
+      Disc brakes required. No e-bikes, kids' bikes, frames alone or spare parts.

@@ -1,0 +1,22 @@
+services:
+  marmot:
+    image: ghcr.io/leonardjouve/marmot:latest
+    restart: unless-stopped
+    volumes:
+      # Holds alerts.yaml, the results and the progress.
+      - ./data:/app/data
+    environment:
+      # URL of an OpenAI-compatible API.
+      LLM_BASE_URL: https://llm.example.com/v1
+      # Its API key.
+      LLM_API_KEY: change-me
+      # Name of a model that reads images.
+      LLM_MODEL: change-me
+      # Optional: CloudMailin SMTP username, emails are off if left out.
+      CLOUDMAILIN_USERNAME: change-me
+      # Required for emails: CloudMailin API token.
+      CLOUDMAILIN_API_TOKEN: change-me
+      # Required for emails: sender.
+      EMAIL_FROM: marmot@example.com
+      # Required for emails: recipient.
+      EMAIL_TO: me@example.com
