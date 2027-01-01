@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { type TestContext, test } from "node:test"
 import type { Alert } from "./config.ts"
 import { scanAlert } from "./scan.ts"
-import type { Period } from "./tutti.ts"
+import type { Period } from "./listings.ts"
 
 const MINUTE_MS = 60 * 1000
 const START_MS = Date.parse("2026-12-30T12:00:00Z")
@@ -22,7 +22,7 @@ async function setUp(t: TestContext) {
         let period: Period | undefined
         const find = async (searched: Period) => {
             period = searched
-            return found.map((id) => ({ id, isNear: true }))
+            return found.map((id) => ({ site: "tutti" as const, id, isNear: true }))
         }
         const handle = async ({ id }: { id: string }) => {
             if (failing.includes(id)) throw new Error("LLM is down")
@@ -65,7 +65,7 @@ test("a failed search does not move the scan forward", async (t) => {
     const periods: Period[] = []
     const find = async (period: Period) => {
         periods.push(period)
-        throw new Error("tutti is down")
+        throw new Error("the site is down")
     }
 
     for (const _ of [1, 2]) await assert.rejects(scanAlert(join(dir, "state.json"), alert, find, async () => {}))

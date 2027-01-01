@@ -1,9 +1,9 @@
 // Remembers how far each alert was scanned, so that every listing is handled once.
 import { readFile, rename, writeFile } from "node:fs/promises"
 import type { Alert } from "./config.ts"
-import type { Candidate, Period } from "./tutti.ts"
+import type { Candidate, Period } from "./listings.ts"
 
-// tutti shows a listing up to a minute after its publication time. The most recent minutes are left to the next
+// The sites show a listing up to a minute after its publication time. The most recent minutes are left to the next
 // scan, so that a late listing is not missed.
 const PUBLICATION_DELAY_MS = 5 * 60 * 1000
 

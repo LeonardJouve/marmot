@@ -1,4 +1,4 @@
-// Marmot watches tutti.ch and shows only the offers worth seeing.
+// Marmot watches tutti.ch and anibis.ch, and shows only the offers worth seeing.
 import { appendFile } from "node:fs/promises"
 import { setTimeout as sleep } from "node:timers/promises"
 import { type Alert, loadConfig, readDiscordWebhookUrl, readLlmSettings } from "./config.ts"
@@ -8,13 +8,13 @@ import { scanAlert } from "./scan.ts"
 import {
     type Candidate,
     checkCategories,
-    createTuttiClient,
+    createClients,
     fetchCategories,
     fetchLocality,
     fetchOffer,
     findCandidates,
     formatCategories,
-} from "./tutti.ts"
+} from "./listings.ts"
 
 const POLL_INTERVAL_MS = 10 * 60 * 1000
 const CONFIG_PATH = "data/alerts.yaml"
@@ -24,14 +24,15 @@ const RESULTS_PATH = "data/results.jsonl"
 const llmSettings = readLlmSettings()
 const discordWebhookUrl = readDiscordWebhookUrl()
 
-const tutti = createTuttiClient()
+const clients = createClients()
 
-const categories = await fetchCategories(tutti)
+// Both sites have the same categories and places.
+const categories = await fetchCategories(clients.tutti)
 console.log(`Categories:\n${formatCategories(categories)}\n`)
 
 const config = await loadConfig(CONFIG_PATH)
 checkCategories(categories, config.alerts)
-const home = await fetchLocality(tutti, config.home)
+const home = await fetchLocality(clients.tutti, config.home)
 
 while (true) {
     for (const alert of config.alerts) {
@@ -39,7 +40,7 @@ while (true) {
             await scanAlert(
                 STATE_PATH,
                 alert,
-                (period) => findCandidates(tutti, home, alert, period),
+                (period) => findCandidates(clients, home, alert, period),
                 (candidate) => analyze(alert, candidate),
             )
         } catch (error) {
@@ -51,7 +52,7 @@ while (true) {
 }
 
 async function analyze(alert: Alert, candidate: Candidate) {
-    const offer = await fetchOffer(tutti, alert, candidate)
+    const offer = await fetchOffer(clients, alert, candidate)
     if (!offer) return
 
     const { match, reason } = await reviewOffer(llmSettings, alert.wish, offer)

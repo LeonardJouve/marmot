@@ -12,8 +12,9 @@
         "prepare": "husky"
     },
     "dependencies": {
+        "@leonardjouve/anibis-api": "^0.2.0",
+        "@leonardjouve/tutti-api": "^0.1.1",
         "openai": "^7.82.1",
-        "tutti-api": "^2.1.1",
         "yaml": "^2.9.1",
         "zod": "^4.6.7"
     },

@@ -1,6 +1,6 @@
 # Marmot
 
-Marmot watches [tutti.ch](https://www.tutti.ch) and tells you only about the offers worth seeing.
+Marmot watches [tutti.ch](https://www.tutti.ch) and [anibis.ch](https://www.anibis.ch), and tells you only about the offers worth seeing.
 Every 10 minutes, it searches for new listings, asks an AI whether each one is what you want, and posts the matches on Discord.
 
 ## Run

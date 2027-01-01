@@ -1,4 +1,4 @@
-import type { Offer } from "./tutti.ts"
+import type { Offer } from "./listings.ts"
 
 /** Posts a matching offer in the Discord channel of the webhook. */
 export async function postMatch(webhookUrl: string, alertName: string, offer: Offer, reason: string) {

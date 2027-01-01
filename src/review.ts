@@ -3,7 +3,7 @@ import OpenAI from "openai"
 import { zodResponseFormat } from "openai/helpers/zod"
 import { z } from "zod"
 import type { LlmSettings } from "./config.ts"
-import type { Offer } from "./tutti.ts"
+import type { Offer } from "./listings.ts"
 
 const prompt = await readFile(new URL("prompt.md", import.meta.url), "utf8")
 
