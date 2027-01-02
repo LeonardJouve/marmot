@@ -4,6 +4,7 @@ import { reviewOffer } from "./review.ts"
 
 const settings = { baseURL: "https://llm.example/v1", apiKey: "key", model: "some-model" }
 const offer = {
+    site: "tutti" as const,
     title: "Canyon Grail",
     description: "Size L",
     price: "900.-",

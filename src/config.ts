@@ -2,14 +2,23 @@ import { readFile } from "node:fs/promises"
 import { parse } from "yaml"
 import { z } from "zod"
 
+/** Category ID per site. */
+const Categories = z.strictObject({
+    tutti: z.string().min(1).optional(),
+    anibis: z.string().min(1).optional(),
+    // YAML reads an ID of ricardo as a number.
+    ricardo: z.union([z.string().min(1), z.number()]).transform(String).optional(),
+})
+
 const Alert = z.strictObject({
     name: z.string().min(1),
     query: z.string().min(1),
-    category: z.string().min(1).optional(),
+    categories: Categories.optional(),
     wish: z.string().min(1),
-    min_price: z.number().optional(),
-    max_price: z.number().optional(),
-    radius_km: z.number().positive().optional(),
+    /** In CHF. */
+    price: z.strictObject({ min: z.number().optional(), max: z.number().optional() }).optional(),
+    /** In km. */
+    radius: z.number().positive().optional(),
     delivery: z.enum(["shipping", "pickup"]).optional(),
 })
 

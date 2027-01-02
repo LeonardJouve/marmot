@@ -1,10 +1,10 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import type { RicardoClient } from "@leonardjouve/ricardo-api"
 import type { Listing, Locality, TuttiClient } from "@leonardjouve/tutti-api"
 import type { Alert } from "./config.ts"
 import {
     checkCategories,
-    createPoliteFetch,
     fetchCategories,
     fetchOffer,
     findCandidates,
@@ -51,22 +51,36 @@ function clientFinding({ all, near = [], read = [], inCategory = {} }: {
     return { search } as unknown as TuttiClient
 }
 
-/** Pairs the client with an anibis that has no listings. */
+function ricardoFinding(articles: { id: string; creation_date: string }[]) {
+    const builder = {
+        limit: () => builder,
+        sortingType: () => builder,
+        promoOffer: () => builder,
+        fetch: async () => ({
+            async *paginate() {
+                yield* articles
+            },
+        }),
+    }
+    return { search: () => builder } as unknown as RicardoClient
+}
+
+/** Pairs the client with other sites that have no listings. */
 function onTutti(tutti: TuttiClient) {
-    return { tutti, anibis: clientFinding({ all: [] }) }
+    return { tutti, anibis: clientFinding({ all: [] }), ricardo: ricardoFinding([]) }
 }
 
 test("a radius searches nearby, and everywhere for shipped offers", async () => {
     const [near, far] = [{ id: "near", ms: 2 }, { id: "far", ms: 1 }]
     const client = clientFinding({ all: [near, far], near: [near] })
     const find = async (filters: Partial<Alert>) => {
-        const candidates = await findCandidates(onTutti(client), home, { ...alert, ...filters }, { fromMs: 0, untilMs: 10 })
-        return candidates.map(({ id, isNear }) => `${id} ${isNear}`)
+        const candidates = await findCandidates(onTutti(client), home, new Map(), { ...alert, ...filters }, { fromMs: 0, untilMs: 10 })
+        return candidates.map((candidate) => `${candidate.id} ${"isNear" in candidate && candidate.isNear}`)
     }
 
-    assert.deepEqual(await find({ radius_km: 40 }), ["near true", "far false"])
-    assert.deepEqual(await find({ radius_km: 40, delivery: "pickup" }), ["near true"])
-    assert.deepEqual(await find({ radius_km: 40, delivery: "shipping" }), ["near true", "far true"])
+    assert.deepEqual(await find({ radius: 40 }), ["near true", "far false"])
+    assert.deepEqual(await find({ radius: 40, delivery: "pickup" }), ["near true"])
+    assert.deepEqual(await find({ radius: 40, delivery: "shipping" }), ["near true", "far true"])
     assert.deepEqual(await find({}), ["near true", "far true"])
 })
 
@@ -74,7 +88,7 @@ test("a category narrows the search", async () => {
     const [bike, gravel] = [{ id: "bike", ms: 2 }, { id: "bag of gravel", ms: 1 }]
     const client = clientFinding({ all: [bike, gravel], inCategory: { bicycles: [bike] } })
 
-    const candidates = await findCandidates(onTutti(client), home, { ...alert, category: "bicycles" }, { fromMs: 0, untilMs: 10 })
+    const candidates = await findCandidates(onTutti(client), home, new Map(), { ...alert, categories: { tutti: "bicycles" } }, { fromMs: 0, untilMs: 10 })
     assert.deepEqual(candidates.map(({ id }) => id), ["bike"])
 })
 
@@ -90,35 +104,39 @@ test("the category tree is indented", async () => {
 })
 
 test("an unknown category is refused", () => {
-    const known = [alert, { ...alert, category: "books" }, { ...alert, category: "comics" }]
+    const known = [alert, { ...alert, categories: { tutti: "books" } }, { ...alert, categories: { anibis: "comics" } }]
     checkCategories(categories, known)
-    assert.throws(() => checkCategories(categories, [...known, { ...alert, category: "comic" }]), /Bike: .* comic$/)
+    for (const site of ["tutti", "anibis"]) {
+        const mistaken = { ...alert, categories: { [site]: "comic" } }
+        assert.throws(() => checkCategories(categories, [...known, mistaken]), new RegExp(`Bike: .* ${site} .* comic$`))
+    }
 })
 
 test("a search keeps the period, and stops at the first older listing", async () => {
     const read: string[] = []
     const all = [20, 19, 10, 9, 8].map((ms) => ({ id: `at ${ms}`, ms }))
 
-    const candidates = await findCandidates(onTutti(clientFinding({ all, read })), home, alert, { fromMs: 10, untilMs: 20 })
+    const candidates = await findCandidates(onTutti(clientFinding({ all, read })), home, new Map(), alert, { fromMs: 10, untilMs: 20 })
     assert.deepEqual(candidates.map(({ id }) => id), ["at 19", "at 10"])
     assert.deepEqual(read, ["at 20", "at 19", "at 10", "at 9"])
 })
 
 test("a repeated listing is found once", async () => {
     const all = [{ id: "a", ms: 2 }, { id: "b", ms: 1 }, { id: "a", ms: 2 }]
-    const candidates = await findCandidates(onTutti(clientFinding({ all })), home, alert, { fromMs: 0, untilMs: 10 })
+    const candidates = await findCandidates(onTutti(clientFinding({ all })), home, new Map(), alert, { fromMs: 0, untilMs: 10 })
     assert.deepEqual(candidates.map(({ id }) => id), ["a", "b"])
 })
 
-test("both sites are searched, and a listing on both is found once", async () => {
+test("all sites are searched, and a listing on both tutti and anibis is found once", async () => {
     const [onTutti, onBoth, onAnibis] = [{ id: "t", ms: 3 }, { id: "both", ms: 2 }, { id: "a", ms: 1 }]
     const clients = {
         tutti: clientFinding({ all: [onTutti, onBoth] }),
         anibis: clientFinding({ all: [onBoth, onAnibis] }),
+        ricardo: ricardoFinding([{ id: "r", creation_date: new Date(1).toISOString() }]),
     }
 
-    const candidates = await findCandidates(clients, home, alert, { fromMs: 0, untilMs: 10 })
-    assert.deepEqual(candidates.map(({ site, id }) => `${site} ${id}`), ["tutti t", "tutti both", "anibis a"])
+    const candidates = await findCandidates(clients, home, new Map(), alert, { fromMs: 0, untilMs: 10 })
+    assert.deepEqual(candidates.map(({ site, id }) => `${site} ${id}`), ["tutti t", "tutti both", "anibis a", "ricardo r"])
 })
 
 function clientAnswering(listing: Listing | null) {
@@ -142,13 +160,14 @@ test("a listing becomes an offer", async () => {
         images: ["https://img.example/1.jpg"],
     }
     const offline = clientAnswering(null)
+    const ricardo = ricardoFinding([])
     assert.deepEqual(
-        await fetchOffer({ tutti: client, anibis: offline }, alert, { site: "tutti", id: "1", isNear: true }),
-        { ...offer, url: "https://www.tutti.ch/fr/vi/1" },
+        await fetchOffer({ tutti: client, anibis: offline, ricardo }, alert, { site: "tutti", id: "1", isNear: true }),
+        { ...offer, site: "tutti", url: "https://www.tutti.ch/fr/vi/1" },
     )
     assert.deepEqual(
-        await fetchOffer({ tutti: offline, anibis: client }, alert, { site: "anibis", id: "1", isNear: true }),
-        { ...offer, url: "https://www.anibis.ch/fr/vi/1" },
+        await fetchOffer({ tutti: offline, anibis: client, ricardo }, alert, { site: "anibis", id: "1", isNear: true }),
+        { ...offer, site: "anibis", url: "https://www.anibis.ch/fr/vi/1" },
     )
 })
 
@@ -173,23 +192,4 @@ test("only deliverable listings are offers", async () => {
         const offer = await fetchOffer(onTutti(client), { ...alert, delivery }, { site: "tutti", id: "1", isNear })
         assert.equal(offer !== null, isOffer, JSON.stringify({ delivery, isNear, ships }))
     }
-})
-
-test("requests are spaced out, and tried again when the site limits the rate", async () => {
-    const statuses = [200, 429, 200]
-    const startsMs: number[] = []
-    const send = async () => {
-        startsMs.push(performance.now())
-        return new Response("", { status: statuses[startsMs.length - 1] })
-    }
-
-    const politeFetch = createPoliteFetch("tutti", { pauseMs: 100, blockedPauseMs: 300, send })
-    await politeFetch("https://api.example/1")
-    assert.equal((await politeFetch("https://api.example/2")).status, 200)
-
-    const [first, blocked, retried] = startsMs as [number, number, number]
-    assert.equal(startsMs.length, 3)
-    // Timers may fire a little early.
-    assert.ok(blocked - first >= 80, `paused ${blocked - first} ms`)
-    assert.ok(retried - blocked >= 280, `waited ${retried - blocked} ms`)
 })

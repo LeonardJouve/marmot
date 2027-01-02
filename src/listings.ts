@@ -1,10 +1,13 @@
-// Everything Marmot knows about tutti.ch and anibis.ch.
-// Both run on the same platform: they share their API, categories, places and listing IDs. Some listings are on both.
-import { setTimeout as sleep } from "node:timers/promises"
+// Finds and reads listings on every site. What is particular to ricardo.ch is in ricardo.ts.
+// tutti.ch and anibis.ch run on the same platform: they share their API, categories, places and listing IDs.
+// Some listings are on both.
 import { TuttiClient as AnibisClient } from "@leonardjouve/anibis-api"
-import { impitFetch, type Listing, type Locality, TuttiClient } from "@leonardjouve/tutti-api"
+import { RicardoClient } from "@leonardjouve/ricardo-api"
+import { type Listing, type Locality, TuttiClient } from "@leonardjouve/tutti-api"
 import { z } from "zod"
 import type { Alert } from "./config.ts"
+import { createPoliteFetch } from "./polite-fetch.ts"
+import { fetchRicardoOffer, findOnRicardo, type RicardoCategories } from "./ricardo.ts"
 
 // The library leaves the shape of categories out of its types.
 const Category = z.object({
@@ -16,16 +19,21 @@ const Category = z.object({
 })
 type Category = z.infer<typeof Category>
 
-export type Site = "tutti" | "anibis"
+type ClassifiedSite = "tutti" | "anibis"
+export type Site = ClassifiedSite | "ricardo"
 type Client = TuttiClient | AnibisClient
-export type Clients = Record<Site, Client>
+export type Clients = Record<ClassifiedSite, Client> & { ricardo: RicardoClient }
 
 /** A listing found by a search, not read yet. */
-export type Candidate = { site: Site; id: string; isNear: boolean }
+export type Candidate = ClassifiedCandidate | RicardoCandidate
+type ClassifiedCandidate = { site: ClassifiedSite; id: string; isNear: boolean }
+export type RicardoCandidate = { site: "ricardo"; id: string }
 
 export type Offer = {
+    site: Site
     title: string
     description: string
+    /** As shown to the user. On ricardo, it says whether to buy or to bid. */
     price: string
     place: string
     url: string
@@ -39,35 +47,8 @@ export function createClients(): Clients {
     return {
         tutti: new TuttiClient({ fetch: createPoliteFetch("tutti"), language: "fr" }),
         anibis: new AnibisClient({ fetch: createPoliteFetch("anibis"), language: "fr" }),
+        ricardo: new RicardoClient({ fetch: createPoliteFetch("ricardo"), language: "fr" }),
     }
-}
-
-/**
- * Creates a fetch that spaces out its requests, because the sites block clients that send too many.
- * A blocked request waits and tries again, so it can take many minutes but does not fail.
- */
-export function createPoliteFetch(
-    site: Site,
-    // tutti refuses the fetch of Node.js, impit passes for a browser.
-    { pauseMs = 2000, blockedPauseMs = 10 * 60 * 1000, send = impitFetch as typeof fetch } = {},
-): typeof fetch {
-    let nextRequestMs = 0
-
-    const politeFetch: typeof fetch = async (...request) => {
-        const nowMs = Date.now()
-        const startMs = Math.max(nowMs, nextRequestMs)
-        nextRequestMs = startMs + pauseMs
-        await sleep(startMs - nowMs)
-
-        const response = await send(...request)
-        if (response.status !== 429) return response
-
-        console.error(`${site} limits the rate, waiting ${blockedPauseMs / 1000} s`)
-        nextRequestMs = Date.now() + blockedPauseMs
-        return politeFetch(...request)
-    }
-
-    return politeFetch
 }
 
 export async function fetchLocality(client: Client, place: string): Promise<Locality> {
@@ -94,9 +75,12 @@ export function formatCategories(categories: Category[], indent = ""): string {
 /** Throws when an alert has an unknown category, which the sites would only answer with a vague server error. */
 export function checkCategories(categories: Category[], alerts: Alert[]): void {
     const knownIds = listIds(categories)
-    for (const { name, category } of alerts) {
-        if (category !== undefined && !knownIds.includes(category)) {
-            throw new Error(`${name}: unknown category ${category}`)
+    for (const { name, categories: wanted } of alerts) {
+        for (const site of ["tutti", "anibis"] as const) {
+            const category = wanted?.[site]
+            if (category !== undefined && !knownIds.includes(category)) {
+                throw new Error(`${name}: unknown ${site} category ${category}`)
+            }
         }
     }
 }
@@ -105,41 +89,44 @@ function listIds(categories: Category[]): string[] {
     return categories.flatMap(({ categoryID, children }) => [categoryID, ...listIds(children ?? [])])
 }
 
-/** Finds every listing of an alert published in the period, on both sites. Without a radius, everything is near. */
+/** Finds every listing of an alert published in the period, on all sites. Without a radius, everything is near. */
 export async function findCandidates(
     clients: Clients,
     home: Locality,
+    ricardoCategories: RicardoCategories,
     alert: Alert,
     period: Period,
 ): Promise<Candidate[]> {
-    const [onTutti, onAnibis] = await Promise.all([
+    const [onTutti, onAnibis, onRicardo] = await Promise.all([
         findOnSite("tutti", clients.tutti, home, alert, period),
         findOnSite("anibis", clients.anibis, home, alert, period),
+        findOnRicardo(clients.ricardo, home.name, ricardoCategories, alert, period),
     ])
 
     const tuttiIds = new Set(onTutti.map(({ id }) => id))
-    return [...onTutti, ...onAnibis.filter(({ id }) => !tuttiIds.has(id))]
+    return [...onTutti, ...onAnibis.filter(({ id }) => !tuttiIds.has(id)), ...onRicardo]
 }
 
 async function findOnSite(
-    site: Site,
+    site: ClassifiedSite,
     client: Client,
     home: Locality,
     alert: Alert,
     period: Period,
-): Promise<Candidate[]> {
+): Promise<ClassifiedCandidate[]> {
     const search = () => {
-        const { query, category, min_price: min, max_price: max } = alert
-        const builder = client.search(query).price({ min, max }).sort("timestamp")
+        const { query, categories, price } = alert
+        const builder = client.search(query).price({ min: price?.min, max: price?.max }).sort("timestamp")
+        const category = categories?.[site]
         return category === undefined ? builder : builder.category(category)
     }
 
-    if (alert.radius_km === undefined || alert.delivery === "shipping") {
+    if (alert.radius === undefined || alert.delivery === "shipping") {
         const ids = await fetchIds(search(), period)
         return ids.map((id) => ({ site, id, isNear: true }))
     }
 
-    const nearIds = await fetchIds(search().location(home).radius(alert.radius_km), period)
+    const nearIds = await fetchIds(search().location(home).radius(alert.radius), period)
     const near = nearIds.map((id) => ({ site, id, isNear: true }))
     if (alert.delivery === "pickup") return near
 
@@ -165,6 +152,8 @@ async function fetchIds(search: ReturnType<Client["search"]>, { fromMs, untilMs 
 
 /** Fetches the offer of a candidate, null if it is offline or cannot be delivered as the alert wants. */
 export async function fetchOffer(clients: Clients, alert: Alert, candidate: Candidate): Promise<Offer | null> {
+    if (candidate.site === "ricardo") return fetchRicardoOffer(clients.ricardo, candidate.id)
+
     // Candidates saved before Marmot watched anibis have no site.
     const { site = "tutti", id, isNear } = candidate
     // The library types leave out that the sites answer null for an unknown listing.
@@ -186,11 +175,12 @@ function readShipping(listing: Listing): boolean | undefined {
     return undefined
 }
 
-function toOffer(site: Site, listing: Listing): Offer {
+function toOffer(site: ClassifiedSite, listing: Listing): Offer {
     const { title, body = "" } = listing.localization
     const { postcode = "", locationName = "" } = listing.postcodeInformation ?? {}
 
     return {
+        site,
         title,
         description: body,
         price: listing.formattedPrice ?? "",

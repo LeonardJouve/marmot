@@ -2,11 +2,11 @@ import type { Offer } from "./listings.ts"
 
 /** Posts a matching offer in the Discord channel of the webhook. */
 export async function postMatch(webhookUrl: string, alertName: string, offer: Offer, reason: string) {
-    const { title, price, place, url, images } = offer
+    const { site, title, price, place, url, images } = offer
     const [image] = images
 
     const embed = {
-        author: { name: alertName },
+        author: { name: `${alertName} · ${site}.ch` },
         title,
         url,
         description: `${price}, ${place}\n\n${reason}`,

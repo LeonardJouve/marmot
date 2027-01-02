@@ -4,16 +4,23 @@ home: 1003
 alerts:
   # Unique name, shown in messages.
   - name: Gravel bike
-    # Keywords to search on tutti and anibis.
+    # Keywords to search on tutti, anibis and ricardo.
     query: gravel
-    # Optional: category ID, from the tree printed at start.
-    category: bicycles
-    # Optional: lowest price, in CHF.
-    min_price: 300
-    # Optional: highest price, in CHF.
-    max_price: 1500
-    # Optional: distance from home, up to about 100 km.
-    radius_km: 40
+    # Optional: category ID per site, from the trees printed at start. A site left out is searched in all categories.
+    categories:
+      # tutti and anibis have the same IDs.
+      tutti: bicycles
+      anibis: bicycles
+      # Also at the end of the address of its page: https://www.ricardo.ch/fr/c/velos-82249/
+      ricardo: 82249 # Vélos
+    # Optional: price in CHF. Each limit is optional too.
+    price:
+      # Ignored for auctions that only take bids.
+      min: 300
+      # Compared to the next bid for auctions.
+      max: 1500
+    # Optional: distance from home in km, up to about 100.
+    radius: 40
     # Optional: shipping or pickup, any if left out.
     delivery: pickup
     # What you want, in your own words. The AI checks each offer against it.

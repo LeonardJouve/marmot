@@ -1,6 +1,6 @@
 # Marmot
 
-Marmot watches [tutti.ch](https://www.tutti.ch) and [anibis.ch](https://www.anibis.ch), and tells you only about the offers worth seeing.
+Marmot watches [tutti.ch](https://www.tutti.ch), [anibis.ch](https://www.anibis.ch) and [ricardo.ch](https://www.ricardo.ch), and tells you only about the offers worth seeing.
 Every 10 minutes, it searches for new listings, asks an AI whether each one is what you want, and posts the matches on Discord.
 
 ## Run
@@ -25,6 +25,14 @@ Every 10 minutes, it searches for new listings, asks an AI whether each one is w
     ```
 
 Marmot restarts when the settings change. After a change to the secret, run `kubectl rollout restart deployment marmot --namespace marmot`.
+
+## Auctions on ricardo
+
+The price of a ricardo offer says whether you can buy it, bid on it, or both: `Enchère: CHF 106, achat immédiat: CHF 350`.
+
+- The `max` of `price` is compared to the next bid, which can still rise.
+- The `min` of `price` is compared to the price to buy. An auction without one is never too cheap, because it often starts low.
+- `categories` takes one ID per site. ricardo has its own, tutti and anibis share theirs. A site left out is searched in all categories.
 
 ## Create the Discord webhook
 

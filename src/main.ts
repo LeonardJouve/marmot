@@ -1,9 +1,10 @@
-// Marmot watches tutti.ch and anibis.ch, and shows only the offers worth seeing.
+// Marmot watches tutti.ch, anibis.ch and ricardo.ch, and shows only the offers worth seeing.
 import { appendFile } from "node:fs/promises"
 import { setTimeout as sleep } from "node:timers/promises"
 import { type Alert, loadConfig, readDiscordWebhookUrl, readLlmSettings } from "./config.ts"
 import { postMatch } from "./discord.ts"
 import { reviewOffer } from "./review.ts"
+import { checkRicardoCategories, fetchRicardoCategories, formatRicardoCategories } from "./ricardo.ts"
 import { scanAlert } from "./scan.ts"
 import {
     type Candidate,
@@ -26,12 +27,16 @@ const discordWebhookUrl = readDiscordWebhookUrl()
 
 const clients = createClients()
 
-// Both sites have the same categories and places.
+const ricardoCategories = await fetchRicardoCategories(clients.ricardo)
+console.log(`=== Categories of ricardo ===\n${formatRicardoCategories(ricardoCategories)}\n`)
+
+// tutti and anibis have the same categories and places.
 const categories = await fetchCategories(clients.tutti)
-console.log(`Categories:\n${formatCategories(categories)}\n`)
+console.log(`=== Categories of tutti and anibis ===\n${formatCategories(categories)}\n`)
 
 const config = await loadConfig(CONFIG_PATH)
 checkCategories(categories, config.alerts)
+checkRicardoCategories(ricardoCategories, config.alerts)
 const home = await fetchLocality(clients.tutti, config.home)
 
 while (true) {
@@ -40,7 +45,7 @@ while (true) {
             await scanAlert(
                 STATE_PATH,
                 alert,
-                (period) => findCandidates(clients, home, alert, period),
+                (period) => findCandidates(clients, home, ricardoCategories, alert, period),
                 (candidate) => analyze(alert, candidate),
             )
         } catch (error) {

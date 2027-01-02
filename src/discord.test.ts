@@ -4,6 +4,7 @@ import { postMatch } from "./discord.ts"
 
 const webhookUrl = "https://discord.com/api/webhooks/42/token"
 const offer = {
+    site: "tutti" as const,
     title: "Canyon Grail",
     description: "Size L",
     price: "900.-",
@@ -19,7 +20,7 @@ test("a match is posted with its first photo", async (t) => {
     const [url, init] = send.mock.calls[0]!.arguments
     assert.equal(url, webhookUrl)
     const embed = {
-        author: { name: "Bike" },
+        author: { name: "Bike · tutti.ch" },
         title: "Canyon Grail",
         url: "https://www.tutti.ch/fr/vi/1",
         description: "900.-, 1003 Lausanne\n\nRight size.",
